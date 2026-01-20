@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>意大利语单词练习</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            padding: 20px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .title {
+            color: white;
+            font-size: 28px;
+            font-weight: bold;
+        }
+
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .username {
+            color: white;
+            font-size: 16px;
+        }
+
+        .logout-button {
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            border: 2px solid white;
+            border-radius: 8px;
+            padding: 8px 20px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .logout-button:hover {
+            background: white;
+            color: #667eea;
+        }
+
+        .container {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .buttons-container {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 30px;
+            max-width: 500px;
+            width: 100%;
+        }
+
+        .level-button {
+            background: white;
+            border: none;
+            border-radius: 15px;
+            padding: 40px 60px;
+            font-size: 32px;
+            font-weight: bold;
+            color: #667eea;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .level-button:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+            background: #f0f0f0;
+        }
+
+        .level-button:active {
+            transform: translateY(-2px);
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="title">意大利语单词练习</div>
+        <div class="user-info">
+            <span class="username" id="usernameDisplay"></span>
+            <span id="cloudSyncStatus" style="color: white; font-size: 14px; margin-right: 10px;"></span>
+            <button class="logout-button" onclick="handleLogout()">登出</button>
+        </div>
+    </div>
+    
+    <div class="container">
+        <div class="buttons-container">
+            <button class="level-button" onclick="window.location.href='a1.html'">A1</button>
+            <button class="level-button" onclick="window.location.href='a2.html'">A2</button>
+            <button class="level-button" onclick="window.location.href='b1.html'">B1</button>
+            <button class="level-button" onclick="window.location.href='b2.html'">B2</button>
+        </div>
+    </div>
+
+    <script src="js/user-manager.js"></script>
+    <script src="js/supabase-storage-manager.js"></script>
+    <script src="js/cloud-storage-manager.js"></script>
+    <script>
+        // 检查登录状态
+        if (!userManager.isLoggedIn()) {
+            window.location.href = 'login.html';
+        } else {
+            // 显示用户名
+            const username = userManager.getCurrentUser();
+            document.getElementById('usernameDisplay').textContent = `用户：${username}`;
+            
+            // 检查云端同步状态
+            updateCloudSyncStatus();
+            
+            // 页面加载时从云端同步数据
+            syncFromCloudOnLoad();
+        }
+
+        // 更新云端同步状态显示
+        function updateCloudSyncStatus() {
+            const statusElement = document.getElementById('cloudSyncStatus');
+            
+            // 检查Supabase云端同步
+            if (typeof supabaseStorageManager !== 'undefined' && supabaseStorageManager.isConfigured()) {
+                statusElement.textContent = '☁️ 云端同步已启用';
+                statusElement.title = '您的数据会自动同步到云端';
+                return;
+            }
+            
+            // 检查GitHub云端同步
+            if (typeof cloudStorageManager !== 'undefined' && cloudStorageManager.isCloudSyncEnabled()) {
+                statusElement.textContent = '☁️ 云端同步已启用';
+                statusElement.title = '您的数据会自动同步到GitHub云端';
+            } else {
+                statusElement.textContent = '';
+            }
+        }
+
+        // 页面加载时从云端同步
+        async function syncFromCloudOnLoad() {
+            console.log('🔄 页面加载，开始从云端同步数据...');
+            
+            // 优先使用Supabase云端同步
+            if (typeof supabaseStorageManager !== 'undefined' && supabaseStorageManager.isConfigured()) {
+                try {
+                    console.log('📥 从Supabase云端恢复数据...');
+                    const result = await supabaseStorageManager.restoreAllDataFromCloud();
+                    if (result.success) {
+                        console.log('✅ Supabase云端数据恢复成功');
+                        // 刷新页面以显示最新数据
+                        const shouldReload = confirm('检测到云端数据更新，是否刷新页面以显示最新数据？');
+                        if (shouldReload) {
+                            window.location.reload();
+                        }
+                    } else {
+                        console.warn('⚠️ Supabase云端数据恢复失败:', result.message);
+                    }
+                } catch (error) {
+                    console.warn('⚠️ Supabase云端同步失败:', error);
+                }
+            }
+            
+            // 如果启用了GitHub云端同步
+            if (typeof cloudStorageManager !== 'undefined' && cloudStorageManager.isCloudSyncEnabled()) {
+                try {
+                    const result = await cloudStorageManager.syncFromCloud();
+                    if (result.success) {
+                        console.log('✅ GitHub云端同步成功');
+                    }
+                } catch (error) {
+                    console.warn('⚠️ GitHub云端同步失败:', error);
+                }
+            }
+        }
+
+        // 登出功能
+        function handleLogout() {
+            if (confirm('确定要登出吗？')) {
+                userManager.logout();
+                window.location.href = 'login.html';
+            }
+        }
+    </script>
+</body>
+</html>
